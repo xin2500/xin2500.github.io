@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>粉色圣诞树</title>
+    <link rel="stylesheet" href="https://pyscript.net/releases/2024.11.1/core.css">
+    <script type="module" src="https://pyscript.net/releases/2024.11.1/core.js"></script>
+</head>
+<body style="margin:0;background:#000;overflow:hidden;">
+<py-script>
+import math
+import asyncio
+from js import document, window
+
+canvas = document.createElement("canvas")
+ctx = canvas.getContext("2d")
+document.body.appendChild(canvas)
+
+def resize():
+    canvas.width = window.innerWidth
+    canvas.height = window.innerHeight
+window.addEventListener("resize", resize)
+resize()
+
+# 文字
+text1 = "Merry Christmas"
+text2 = "祝王欢宇天天开心"
+
+# 生成圣诞树螺旋点
+points = []
+for t in range(0, 628, 3):
+    theta = t / 100
+    h = theta * 1.6
+    r = h * (2.5 - h / 6)
+    if r < 0:
+        continue
+    x = r * math.cos(theta)
+    y = -h
+    z = r * math.sin(theta)
+    points.append([x,y,z])
+
+# 地面一圈光点
+ground = []
+for a in range(0, 628, 6):
+    rr = 12 + math.sin(a/8)*2
+    gx = rr * math.cos(a/10)
+    gz = rr * math.sin(a/10)
+    ground.append([gx, 6, gz])
+
+# 星星
+star = [[0,-12,0]]
+
+def project(x,y,z):
+    f = 280
+    scale = f/(z+16)
+    sx = canvas.width/2 + x*scale
+    sy = canvas.height/2 + y*scale
+    return sx, sy, scale
+
+async def draw():
+    t = 0
+    while True:
+        ctx.fillStyle = "rgba(0,0,0,0.18)"
+        ctx.fillRect(0,0,canvas.width,canvas.height)
+        rot = t / 45
+
+        # 画树光点
+        for (x,y,z) in points:
+            cx = x*math.cos(rot) - z*math.sin(rot)
+            cz = x*math.sin(rot) + z*math.cos(rot)
+            sx,sy,s = project(cx,y,cz)
+            if s>0:
+                ctx.beginPath()
+                ctx.arc(sx, sy, max(0.6, s*0.35),0,6.28)
+                ctx.fillStyle="#ff44aa"
+                ctx.fill()
+
+        # 地面波纹光点
+        for (x,y,z) in ground:
+            cx = x*math.cos(rot) - z*math.sin(rot)
+            cz = x*math.sin(rot) + z*math.cos(rot)
+            sx,sy,s = project(cx,y,cz)
+            ctx.beginPath()
+            ctx.arc(sx, sy, max(0.4, s*0.25),0,6.28)
+            ctx.fillStyle="#ff66bb"
+            ctx.fill()
+
+        # 顶部星星
+        for (x,y,z) in star:
+            cx = x*math.cos(rot) - z*math.sin(rot)
+            cz = x*math.sin(rot) + z*math.cos(rot)
+            sx,sy,s = project(cx,y,cz)
+            ctx.beginPath()
+            ctx.arc(sx, sy, max(2.2, s*1.2),0,6.28)
+            ctx.fillStyle="#ff2288"
+            ctx.fill()
+
+        # 文字
+        ctx.font = "bold 32px sans-serif"
+        ctx.fillStyle="#ff88cc"
+        ctx.fillText(text1, 40, 55)
+        ctx.font = "bold 24px sans-serif"
+        ctx.fillText(text2, 40, 90)
+
+        t +=1
+        await asyncio.sleep(0.03)
+
+asyncio.create_task(draw())
+</py-script>
+</body>
+</html>
