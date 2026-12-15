@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>提示</title>
+<style>
+  :root {
+    --cw: 150px;
+    --ch: 60px;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+  }
+
+  body {
+    background: #ffffff;
+    background-image: radial-gradient(120% 90% at 50% 40%, #fff 0%, #fdf6f8 62%, #fbeef3 100%);
+    font-family: "Microsoft YaHei", "微软雅黑", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* ===== 弹窗卡片 ===== */
+  #stage {
+    position: fixed;
+    inset: 0;
+  }
+
+  .pop {
+    position: absolute;
+    width: var(--cw);
+    height: var(--ch);
+    border-radius: 6px;
+    overflow: hidden;
+    border: 1px solid rgba(0, 0, 0, .10);
+    box-shadow: 0 6px 16px rgba(80, 40, 60, .16), 0 1px 2px rgba(0, 0, 0, .08);
+    animation: popIn .14s cubic-bezier(.2, .9, .3, 1.2) both;
+  }
+
+  .pop-bar {
+    height: 27%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 6px;
+    background: rgba(255, 255, 255, .58);
+    border-bottom: 1px solid rgba(0, 0, 0, .06);
+    font-size: 10px;
+    line-height: 1;
+    color: rgba(60, 40, 50, .55);
+  }
+
+  .pop-body {
+    height: 73%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 8px;
+    text-align: center;
+    font-size: 13px;
+    line-height: 1.2;
+    color: #3b3038;
+  }
+
+  .pop-body span {
+    display: block;
+  }
+
+  .pop-special {
+    border-color: rgba(255, 255, 255, .7);
+    box-shadow: 0 0 0 2px rgba(255, 105, 180, .55), 0 10px 30px rgba(255, 20, 147, .45);
+  }
+
+  .pop-special .pop-body {
+    color: #fff;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-shadow: 0 1px 2px rgba(160, 0, 80, .35);
+  }
+
+  .pop.out {
+    animation: popOut .16s ease-in forwards;
+  }
+
+  @keyframes popIn {
+    from { opacity: 0; transform: scale(.6); }
+    to   { opacity: 1; transform: scale(1); }
+  }
+
+  @keyframes popOut {
+    from { opacity: 1; transform: scale(1); }
+    to   { opacity: 0; transform: scale(.72); }
+  }
+
+  /* ===== 结尾 ===== */
+  #ending {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity .8s ease;
+  }
+
+  #ending.show {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .end-heart {
+    font-size: 64px;
+    line-height: 1;
+    color: #ff5f8f;
+    text-shadow: 0 8px 24px rgba(255, 95, 143, .35);
+    animation: beat 1.4s ease-in-out infinite;
+  }
+
+  .end-title {
+    font-size: 26px;
+    letter-spacing: 6px;
+    color: #4a3b43;
+  }
+
+  .end-hint {
+    margin-top: 6px;
+    font-size: 13px;
+    letter-spacing: 1px;
+    color: #b3a3aa;
+  }
+
+  @keyframes beat {
+    0%, 100% { transform: scale(1); }
+    45%      { transform: scale(1.14); }
+  }
+
+  @media (max-width: 720px) {
+    .pop-body { font-size: 12px; }
+    .pop-special .pop-body { font-size: 13px; }
+    .end-heart { font-size: 52px; }
+    .end-title { font-size: 22px; }
+  }
+</style>
+</head>
+<body>
+  <div id="stage"></div>
+
+  <div id="ending">
+    <div class="end-heart">&#10084;</div>
+    <div class="end-title">我喜欢你</div>
+    <div class="end-hint">点一下屏幕，再看一遍</div>
+  </div>
+
+<script>
+(function () {
+  'use strict';
+
+  var TIPS = [
+    '学业有成',
+    '好好爱自己',
+    '好好吃饭',
+    '保持好心情',
+    '身体健康',
+    '顺顺利利',
+    '别熬夜',
+    '天凉了多穿衣服'
+  ];
+
+  var COLORS = ['pink', 'lightblue', 'lightgreen', 'lemonchiffon', 'hotpink', 'skyblue'];
+
+  var stage = document.getElementById('stage');
+  var ending = document.getElementById('ending');
+
+  var token = 0;
+  var running = false;
+  var zIndex = 1;
+  var CW = 150;
+  var CH = 60;
+
+  function sleep(ms) {
+    return new Promise(function (resolve) { setTimeout(resolve, ms); });
+  }
+
+  function randInt(min, max) {
+    return min + Math.floor(Math.random() * (max - min + 1));
+  }
+
+  function pick(list) {
+    return list[Math.floor(Math.random() * list.length)];
+  }
+
+  function syncCardSize() {
+    var small = window.innerWidth < 720;
+    CW = small ? 104 : 150;
+    CH = small ? 44 : 60;
+    document.documentElement.style.setProperty('--cw', CW + 'px');
+    document.documentElement.style.setProperty('--ch', CH + 'px');
+  }
+
+  /* 心形参数曲线，按屏幕比例缩放 */
+  function heartPoints(count, W, H) {
+    var points = [];
+    var scale = Math.min(20, W / 40, H / 30);
+    var midX = W / 2;
+    var midY = H / 2;
+
+    for (var i = 0; i < count; i++) {
+      var t = i / count * 2 * Math.PI;
+      var x = 16 * Math.pow(Math.sin(t), 3);
+      var y = 13 * Math.cos(t)
+            - 5 * Math.cos(2 * t)
+            - 2 * Math.cos(3 * t)
+            - Math.cos(4 * t);
+
+      var sx = midX + x * scale - CW / 2;
+      var sy = midY - y * scale - CH / 2;
+
+      sx = Math.max(0, Math.min(sx, W - CW));
+      sy = Math.max(0, Math.min(sy, H - CH));
+
+      points.push([Math.round(sx), Math.round(sy)]);
+    }
+
+    return points;
+  }
+
+  function createPopup(x, y, text, special) {
+    var el = document.createElement('div');
+    el.className = special ? 'pop pop-special' : 'pop';
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+    el.style.zIndex = zIndex++;
+    el.style.background = special ? 'hotpink' : pick(COLORS);
+
+    var bar = document.createElement('div');
+    bar.className = 'pop-bar';
+
+    var title = document.createElement('span');
+    title.textContent = '提示';
+
+    var close = document.createElement('span');
+    close.textContent = '\u00d7';
+
+    bar.appendChild(title);
+    bar.appendChild(close);
+
+    var body = document.createElement('div');
+    body.className = 'pop-body';
+
+    var label = document.createElement('span');
+    label.textContent = text;
+
+    body.appendChild(label);
+    el.appendChild(bar);
+    el.appendChild(body);
+    stage.appendChild(el);
+
+    return el;
+  }
+
+  function removePopup(el, delay) {
+    window.setTimeout(function () {
+      el.classList.add('out');
+      window.setTimeout(function () {
+        if (el.parentNode) { el.parentNode.removeChild(el); }
+      }, 170);
+    }, delay || 0);
+  }
+
+  function clearStage() {
+    stage.innerHTML = '';
+    ensureStage();
+  }
+
+  function ensureStage() {
+    if (!stage.parentNode) { document.body.insertBefore(stage, document.body.firstChild); }
+  }
+
+  async function play() {
+    var my = ++token;
+    running = true;
+    ending.classList.remove('show');
+    clearStage();
+    syncCardSize();
+
+    var W = window.innerWidth;
+    var H = window.innerHeight;
+
+    /* ===== 第一阶段：沿心形逐个弹出 ===== */
+    var points = heartPoints(100, W, H);
+    var hearts = [];
+
+    for (var i = 0; i < points.length; i++) {
+      if (my !== token) { return; }
+      var isLast = i === points.length - 1;
+      var el = createPopup(points[i][0], points[i][1], isLast ? '我喜欢你' : pick(TIPS), isLast);
+      hearts.push(el);
+      await sleep(30);
+    }
+
+    await sleep(1000);
+    if (my !== token) { return; }
+
+    /* 心形退场 */
+    for (var k = 0; k < hearts.length; k++) {
+      hearts[k].classList.add('out');
+    }
+    await sleep(200);
+    for (var m = 0; m < hearts.length; m++) {
+      if (hearts[m].parentNode) { hearts[m].parentNode.removeChild(hearts[m]); }
+    }
+    if (my !== token) { return; }
+
+    /* ===== 第二阶段：铺满整个屏幕的祝福 ===== */
+    var count = Math.floor(W / 150) * Math.floor(H / 40) + 50;
+    var all = [];
+
+    for (var j = 0; j < count; j++) {
+      if (my !== token) { return; }
+      var px = randInt(0, Math.max(0, W - CW));
+      var py = randInt(0, Math.max(0, H - CH));
+      all.push(createPopup(px, py, pick(TIPS), false));
+      await sleep(5);
+    }
+
+    await sleep(10000);
+    if (my !== token) { return; }
+
+    /* ===== 第三阶段：一秒内依次消散 ===== */
+    var interval = all.length ? 1000 / all.length : 0;
+    for (var n = 0; n < all.length; n++) {
+      removePopup(all[n], 0);
+      if (interval > 0) { await sleep(interval); }
+    }
+
+    await sleep(600);
+    if (my !== token) { return; }
+
+    ensureStage();
+    stage.innerHTML = '';
+    ending.classList.add('show');
+    running = false;
+  }
+
+  /* 结尾点一下重播 */
+  document.addEventListener('click', function () {
+    if (running) { return; }
+    play();
+  });
+
+  document.addEventListener('touchstart', function (event) {
+    if (running) { return; }
+    event.preventDefault();
+    play();
+  }, { passive: false });
+
+  if (document.readyState === 'complete') {
+    play();
+  } else {
+    window.addEventListener('load', play);
+  }
+})();
+</script>
+</body>
+</html>
